@@ -4,8 +4,8 @@ from ficha_bloqueo import generar_ficha_bloqueo
 
 # Rutas de imágenes (AHORA SOLO AQUÍ)
 RUTA_IMAGEN_IZQ     = r"C:\Users\jairo\Desktop\REPSOL\PRUEBA_HACER_PDF\imagenes\bloqueo1.jpg"
-RUTA_IMAGEN_DER_SUP = r"C:\Users\jairo\Desktop\REPSOL\PRUEBA_HACER_PDF\imagenes\bloqueo2.jpg"
-RUTA_IMAGEN_DER_INF = r"C:\Users\jairo\Desktop\REPSOL\PRUEBA_HACER_PDF\imagenes\bloqueo3.jpg"
+RUTA_IMAGEN_DER_SUP = r"C:\Users\jairo\Desktop\REPSOL\PRUEBA_HACER_PDF\imagenes\Imagen_por_seleccionar.jpg"
+RUTA_IMAGEN_DER_INF = r"C:\Users\jairo\Desktop\REPSOL\PRUEBA_HACER_PDF\imagenes\Imagen_por_seleccionar.jpg"
 
 
 if __name__ == "__main__":
