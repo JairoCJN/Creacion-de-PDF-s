@@ -7,13 +7,13 @@ from ficha_bloqueo import generar_ficha_bloqueo
 # ==========================
 
 # Carpeta donde están las imágenes por ubicación
-CARPETA_IMAGENES_UBICACION = r"D:\REPSOL_NUEVO\TABLAS\CCM_IMAGENES\S.E. PRINCIPAL-47CCM01.1-480V"
+CARPETA_IMAGENES_UBICACION = r"D:\REPSOL_NUEVO\TABLAS\CCM_IMAGENES\S.E. PRINCIPAL-47CCM01.3-480V"
 
 # Ruta del Excel con los datos
-RUTA_EXCEL = r"D:\REPSOL_NUEVO\TABLAS\CCM_EXCEL\S.E. PRINCIPAL-47CCM01.1-480V_NF.xlsx"
+RUTA_EXCEL = r"D:\REPSOL_NUEVO\TABLAS\CCM_EXCEL\S.E. PRINCIPAL-47CCM01.3-480V.xlsx"
 
 # Carpeta BASE donde se guardarán los PDFs
-CARPETA_SALIDA_BASE = r"D:\REPSOL_NUEVO\FICHAS\S.E. PRINCIPAL 47CCM01.1 480V"
+CARPETA_SALIDA_BASE = r"D:\REPSOL_NUEVO\FICHAS\S.E. PRINCIPAL 47CCM01.3 480V"
 
 # (Opcional) Imagen genérica si NO se encuentra la de la ubicación
 RUTA_IMAGEN_DEFECTO_IZQ = r"C:\Users\jairo\Desktop\REPSOL\PRUEBA_HACER_PDF\imagenes\Imagen_por_seleccionar.jpg"
