@@ -15,8 +15,8 @@ from reportes import generar_reporte_carpetas_sin_tag
 from datetime import datetime
 
 # Opción de S.E. Específica y Código CCM (dejar `None` para no filtrar por estos valores)
-SE_SELECCIONADA ="AUXILIAR-1"  # Cambia el valor de la S.E. que deseas procesar, o déjalo en `None` para procesar todas.
-CODIGO_CCM_SELECCIONADO = "45CCM04.1"  # Cambia el valor del Código CCM que deseas procesar, o déjalo en `None` para procesar todos.
+SE_SELECCIONADA = None  # Cambia el valor de la S.E. que deseas procesar, o déjalo en `None` para procesar todas.
+CODIGO_CCM_SELECCIONADO = None  # Cambia el valor del Código CCM que deseas procesar, o déjalo en `None` para procesar todos.
 
 
 def get_str_or_empty(fila_ser: pd.Series, col_name: str) -> str:
@@ -136,33 +136,45 @@ def construir_elementos_para_ficha(selector, palanca, interruptor, valv_neumatic
     tiene_neumaticas = _es_valor_valido(valv_neumaticas)
     tiene_hidraulicas = _es_valor_valido(valv_hidraulicas)
     
+    # Función auxiliar para obtener cantidad y nombres de válvulas
+    def _procesar_valvulas(valor):
+        """Convierte el valor a cantidad y nombres V1, V2, etc."""
+        valor_str = str(valor).strip()
+        try:
+            cantidad = int(float(valor_str))
+            nombres = ", ".join([f"V{i}" for i in range(1, cantidad + 1)])
+            return cantidad, nombres
+        except ValueError:
+            # No es un número (ej: "Sin definir"), ignorar
+            return 0, ""
+    
     # Si hay ambas, priorizar neumáticas
     if tiene_neumaticas:
-        cantidad = int(float(str(valv_neumaticas).strip()))
-        nombres = ", ".join([f"V{i}" for i in range(1, cantidad + 1)])
+        cantidad, nombres = _procesar_valvulas(valv_neumaticas)
         
-        elementos_planta.append({
-            'cantidad': cantidad,
-            'tipo': 'Neumático',
-            'nombre': nombres,
-            'acc2_text': 'Bloquear las válvulas neumáticas de aspiración y descarga',
-            'verificacion': 'Verificar que las válvulas estén cerradas y bloqueadas correctamente'
-        })
+        if cantidad > 0:
+            elementos_planta.append({
+                'cantidad': cantidad,
+                'tipo': 'Neumático',
+                'nombre': nombres,
+                'acc2_text': 'Bloquear las válvulas neumáticas de aspiración y descarga',
+                'verificacion': 'Verificar que las válvulas estén cerradas y bloqueadas correctamente'
+            })
         
         if tiene_hidraulicas:
             print(f"  ⚠️ Advertencia: Hay válvulas neumáticas E hidráulicas. Solo se procesarán las neumáticas.")
     
     elif tiene_hidraulicas:
-        cantidad = int(float(str(valv_hidraulicas).strip()))
-        nombres = ", ".join([f"V{i}" for i in range(1, cantidad + 1)])
+        cantidad, nombres = _procesar_valvulas(valv_hidraulicas)
         
-        elementos_planta.append({
-            'cantidad': cantidad,
-            'tipo': 'Hidráulico',
-            'nombre': nombres,
-            'acc2_text': 'Bloquear las válvulas hidráulicas de aspiración y descarga',
-            'verificacion': 'Verificar presión hidráulica en cero y válvulas bloqueadas'
-        })
+        if cantidad > 0:
+            elementos_planta.append({
+                'cantidad': cantidad,
+                'tipo': 'Hidráulico',
+                'nombre': nombres,
+                'acc2_text': 'Bloquear las válvulas hidráulicas de aspiración y descarga',
+                'verificacion': 'Verificar presión hidráulica en cero y válvulas bloqueadas'
+            })
     
     # Botón de emergencia
     if _es_valor_valido(boton_emergencia):
@@ -234,10 +246,12 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
     # Filtrar por Sala Eléctrica y Código CCM si es necesario
     if SE_SELECCIONADA and se_principal != SE_SELECCIONADA:
         print(f"⏭️  Se omite este Excel (S.E. '{se_principal}' != '{SE_SELECCIONADA}')")
+        print(f"   🔍 Debug: repr(se_principal)={repr(se_principal)}, repr(SE_SELECCIONADA)={repr(SE_SELECCIONADA)}")
         return df_general
     
     if CODIGO_CCM_SELECCIONADO and codigo_ccm != CODIGO_CCM_SELECCIONADO:
         print(f"⏭️  Se omite este Excel (CCM '{codigo_ccm}' != '{CODIGO_CCM_SELECCIONADO}')")
+        print(f"   🔍 Debug: repr(codigo_ccm)={repr(codigo_ccm)}, repr(CODIGO_CCM_SELECCIONADO)={repr(CODIGO_CCM_SELECCIONADO)}")
         return df_general
 
     # ========= CARPETA DE IMÁGENES (SALA ELÉCTRICA) =========
@@ -280,9 +294,10 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
     try:
         tmp = df_raw.iloc[1:].reset_index(drop=True)
         tmp.columns = tmp.iloc[0]
+        
         df = tmp.iloc[1:].reset_index(drop=True)
-        df = df.dropna(how="all")
-        df = df.loc[:, df.notna().any()]
+        df = df.dropna(how="all")  # Solo elimina FILAS completamente vacías
+        # NO eliminar columnas vacías para mantener todas las columnas del Excel
         df = df.reset_index(drop=True)
 
         df["se_principal"] = se_principal
@@ -290,6 +305,9 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
 
         # Limpiar espacios en las cabeceras
         df.columns = [str(c).strip() for c in df.columns]
+        
+        # Eliminar columnas duplicadas (mantener la primera)
+        df = df.loc[:, ~df.columns.duplicated()]
         
         print("📋 Columnas detectadas:")
         for i, col in enumerate(df.columns, 1):
@@ -302,7 +320,7 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         
         # Buscar columnas (TAG es obligatorio, el resto opcionales)
         try:
-            col_tag = buscar_columna_flexible(df, ['TAG', 'Tag', 'tag', 'EQUIPO TAG'], nombre_archivo, obligatorio=True)
+            col_tag = buscar_columna_flexible(df, ['TAG', 'Tag', 'tag', 'EQUIPO TAG', 'Equipo TAG', 'equipo tag'], nombre_archivo, obligatorio=True)
             print(f"   ✅ TAG → '{col_tag}'")
         except ValueError as e:
             print(f"❌ {e}")
@@ -310,6 +328,7 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         
         col_ubicacion = buscar_columna_flexible(df, ['Ubicacion', 'Ubicación', 'UBICACION', 'Location'], nombre_archivo, obligatorio=False)
         col_equipo = buscar_columna_flexible(df, ['Equipo', 'EQUIPO', 'Equipment'], nombre_archivo, obligatorio=False)
+        col_descripcion = buscar_columna_flexible(df, ['Descripcion', 'Descripción', 'DESCRIPCION', 'Description'], nombre_archivo, obligatorio=False)
         
         # NUEVAS COLUMNAS: Tipo y Clase
         col_tipo = buscar_columna_flexible(df, ['Tipo', 'TIPO', 'Type'], nombre_archivo, obligatorio=False)
@@ -333,6 +352,11 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
             print(f"   ✅ Equipo → '{col_equipo}'")
         else:
             print(f"   ⚠️  Equipo → NO ENCONTRADA")
+        
+        if col_descripcion:
+            print(f"   ✅ Descripcion → '{col_descripcion}'")
+        else:
+            print(f"   ⚠️  Descripcion → NO ENCONTRADA")
         
         # Tipo y Clase
         if col_tipo:
@@ -423,6 +447,7 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         # Obtener datos básicos
         ubicacion_excel = get_str_or_empty(fila, col_ubicacion)
         equipo = get_str_or_empty(fila, col_equipo)
+        descripcion = get_str_or_empty(fila, col_descripcion)
         
         # NUEVOS: Tipo y Clase
         tipo = get_str_or_empty(fila, col_tipo)
@@ -437,6 +462,7 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
             print(f"     TAG: {repr(tag)}")
             print(f"     Ubicacion: {repr(ubicacion_excel)}")
             print(f"     Equipo: {repr(equipo)}")
+            print(f"     Descripcion: {repr(descripcion)}")
             print(f"     Tipo: {repr(tipo)}")
             print(f"     Clase: {repr(clase)}")
             print(f"     Lugar: {repr(lugar)}")
@@ -492,7 +518,11 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         df_general.loc[idx_general, "Carpeta Bloqueo en Planta"] = carpeta_planta_ok
         df_general.loc[idx_general, "Imagen Bloqueo en Planta"] = hay_imgs_planta
 
-        # Guardar Tipo y Clase en df_general
+        # Guardar Tipo, Clase, Descripcion, Ubicacion, TAG, Equipo en df_general
+        df_general.loc[idx_general, "TAG"] = tag
+        df_general.loc[idx_general, "Ubicacion"] = ubicacion_excel
+        df_general.loc[idx_general, "Equipo"] = equipo
+        df_general.loc[idx_general, "Descripcion"] = descripcion
         df_general.loc[idx_general, "Tipo"] = tipo
         df_general.loc[idx_general, "Clase"] = clase
         df_general.loc[idx_general, "Lugar"] = lugar
@@ -713,11 +743,36 @@ def main():
 
     # Inicializar DataFrame general
     df_general = pd.DataFrame(columns=config.COLUMNAS_DF_GENERAL)
+    
+    # Variable para rastrear si se encontró el Excel específico
+    excel_especifico_encontrado = False
+    
+    # Lista para guardar todos los S.E. y CCM encontrados
+    excels_encontrados = []
 
     # Procesar cada Excel
     for i, ruta_excel in enumerate(list_excel, 1):
         print(f"\n📊 Procesando Excel {i}/{len(list_excel)}")
+        registros_antes = len(df_general)
         df_general = procesar_un_excel(ruta_excel, df_general)
+        registros_despues = len(df_general)
+        
+        # Leer S.E. y CCM del Excel para el reporte
+        try:
+            df_temp = pd.read_excel(ruta_excel)
+            se_temp = str(df_temp.columns[0]).strip()
+            ccm_temp = str(df_temp.iloc[0, 0]).strip()
+            excels_encontrados.append({
+                'archivo': os.path.basename(ruta_excel),
+                'se': se_temp,
+                'ccm': ccm_temp
+            })
+        except:
+            pass
+        
+        # Si se procesaron registros, el Excel fue procesado
+        if registros_despues > registros_antes:
+            excel_especifico_encontrado = True
 
     # Limpieza final
     df_general = limpiar_df_general(df_general)
@@ -752,6 +807,35 @@ def main():
         if pdfs_generados < len(df_general):
             pdfs_fallidos = len(df_general) - pdfs_generados
             print(f"❌ PDFs fallidos: {pdfs_fallidos}")
+    
+    # ⚠️ ADVERTENCIA si no se encontró el Excel específico
+    if not excel_especifico_encontrado and (SE_SELECCIONADA or CODIGO_CCM_SELECCIONADO):
+        print("\n" + "⚠️"*40)
+        print("⚠️  ADVERTENCIA: NO SE ENCONTRÓ EL EXCEL ESPECIFICADO")
+        print("⚠️"*40)
+        if SE_SELECCIONADA:
+            print(f"   S.E. buscada: '{SE_SELECCIONADA}'")
+        if CODIGO_CCM_SELECCIONADO:
+            print(f"   CCM buscado: '{CODIGO_CCM_SELECCIONADO}'")
+        
+        print("\n   📋 EXCELS DISPONIBLES:")
+        print("   " + "-"*70)
+        print(f"   {'ARCHIVO':<40} {'S.E.':<20} {'CCM':<20}")
+        print("   " + "-"*70)
+        for excel in excels_encontrados:
+            print(f"   {excel['archivo']:<40} {excel['se']:<20} {excel['ccm']:<20}")
+        print("   " + "-"*70)
+        
+        # Mostrar S.E. únicas
+        ses_unicas = sorted(set(e['se'] for e in excels_encontrados))
+        print(f"\n   📍 S.E. disponibles: {', '.join(ses_unicas)}")
+        
+        # Mostrar CCM únicos (filtrar nan)
+        ccms_unicos = sorted(set(e['ccm'] for e in excels_encontrados if e['ccm'].lower() != 'nan'))
+        print(f"   📍 CCM disponibles: {', '.join(ccms_unicos)}")
+        
+        print("\n   💡 Revisa que el filtro coincida exactamente con los valores disponibles.")
+        print("="*80)
     
     print("="*80 + "\n")
 
