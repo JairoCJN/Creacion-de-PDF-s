@@ -4,6 +4,26 @@ from reportlab.lib import colors
 from reportlab.lib.units import mm
 
 
+def _formatear_fecha(fecha: str) -> str:
+    """
+    Convierte fecha de formato YYYY-MM-DD a DD/MM/YYYY.
+    Si ya tiene otro formato, solo reemplaza - por /.
+    """
+    if not fecha:
+        return ""
+    
+    fecha_str = str(fecha).strip()
+    
+    # Si tiene formato YYYY-MM-DD, convertir a DD/MM/YYYY
+    if len(fecha_str) == 10 and fecha_str[4] == '-' and fecha_str[7] == '-':
+        partes = fecha_str.split('-')
+        if len(partes) == 3:
+            return f"{partes[2]}/{partes[1]}/{partes[0]}"
+    
+    # Si no, solo reemplazar - por /
+    return fecha_str.replace("-", "/")
+
+
 def crear_cabeceras(
     area,
     elaboracion,
@@ -19,6 +39,10 @@ def crear_cabeceras(
 ):
     st = estilos["celda"]
     st_titulo = estilos["titulo"]
+
+    # Formatear fechas con /
+    elaboracion = _formatear_fecha(elaboracion)
+    actualizacion = _formatear_fecha(actualizacion)
 
     # Título
     titulo = Paragraph("PROCEDIMIENTO DE BLOQUEO Y ETIQUETADO", st_titulo)

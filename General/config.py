@@ -52,6 +52,14 @@ CARPETA_SALIDA_BASE = r"D:\REPSOL_NUEVO\FICHAS\OUTPUT"
 CARPETA_TABLAS = r"D:\REPSOL_NUEVO\TABLAS"
 
 # ==========================
+# HISTORIAL Y VERSIONES
+# ==========================
+CARPETA_HISTORIAL = r"D:\REPSOL_NUEVO\FICHAS\HISTORIAL"
+CARPETA_INFORMES = r"D:\REPSOL_NUEVO\FICHAS\INFORMES"
+CARPETA_DF_GENERAL = r"D:\REPSOL_NUEVO\FICHAS\EXCEL_GENERAL"
+RUTA_DF_GENERAL = CARPETA_DF_GENERAL + r"\df_general.xlsx"
+
+# ==========================
 # MODO TEST
 # ==========================
 if test is True:
@@ -81,8 +89,12 @@ ACTUALIZACION_DEFECTO = "01/11/2025"
 # ==========================
 # COLUMNAS DEL DATAFRAME GENERAL
 # ==========================
-COLUMNAS_DF_GENERAL = [
+
+# Columnas de datos del Excel (usadas para calcular hash de cambios)
+COLUMNAS_DATOS = [
+    "N",  # Número de fila en Excel
     "TAG",
+    "Descripcion",
     "Ubicacion",
     "Equipo",
     "Tipo",
@@ -90,20 +102,50 @@ COLUMNAS_DF_GENERAL = [
     "Selector",
     "Palanca",
     "Interruptor",
+    "Breaker",
     "Valvulas Neumaticas",
     "Valvulas Hidraulicas",
     "Boton de emergencia",
+    "Llave Meneque",
+    "Selector Planta",
     "Lugar",
-    # Ubicacion y ccm
+    "Imagen Referencia Planta",  # SI/NO - indica si buscar imagen de planta
+]
+
+# Columnas de identificación y ubicación
+COLUMNAS_UBICACION = [
     "se_principal",
     "codigo_ccm",
-    # Analytics
+]
+
+# Columnas de analytics (estado de imágenes/carpetas)
+COLUMNAS_ANALYTICS = [
     "Error Columna",
     "Imagen Bloqueo en Sala Electrica",
     "Imagen Bloqueo en Planta",
     "Carpeta Bloqueo en Sala Electrica",
     "Carpeta Bloqueo en Planta",
-    "Informe generado",
     "Excel Bloqueo en Sala Electrica",
-    "Excel Bloqueo en Planta"
+    "Excel Bloqueo en Planta",
 ]
+
+# Columnas de control de versiones (internas)
+COLUMNAS_CONTROL = [
+    "_id_registro",       # ID único: {S.E.}_{CCM}_{N°}
+    "_hash_datos",        # Hash MD5 de columnas de datos
+    "_fecha_creacion",    # Primera vez que se vio
+    "_fecha_modificacion",# Última modificación
+    "_pdf_generado",      # ¿Existe el PDF?
+    "_pdf_actualizado",   # ¿PDF refleja datos actuales?
+    "_tag_anterior",      # TAG previo si cambió
+    "_estado",            # NUEVO / MODIFICADO / SIN_CAMBIOS / ELIMINADO
+]
+
+# Todas las columnas del DataFrame general
+COLUMNAS_DF_GENERAL = (
+    COLUMNAS_DATOS + 
+    COLUMNAS_UBICACION + 
+    COLUMNAS_ANALYTICS + 
+    COLUMNAS_CONTROL +
+    ["Informe generado"]  # Mantener compatibilidad
+)

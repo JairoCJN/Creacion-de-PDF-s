@@ -95,7 +95,9 @@ def generar_ficha_bloqueo(
     ruta_imagen_izq,
     ruta_imagen_der_sup,
     actualizacion,
-    puntos_bloqueo
+    puntos_bloqueo,
+    tipo=None,
+    clase=None
 ):
     """
     Genera una ficha de bloqueo en formato PDF.
@@ -179,6 +181,12 @@ def generar_ficha_bloqueo(
     puntos_bloqueo : str o int
         Número de puntos de bloqueo (puede ser string "3" o int 3).
     
+    tipo : str, opcional
+        Tipo del equipo (ej: "Motor", "Bomba"). Se usa para texto de procedimiento.
+    
+    clase : str, opcional
+        Clase del equipo (ej: "BT", "MT"). Se usa para texto de procedimiento.
+    
     Raises:
     -------
     ValueError
@@ -212,7 +220,9 @@ def generar_ficha_bloqueo(
     ...     ruta_imagen_izq='img/sala.jpg',
     ...     ruta_imagen_der_sup='img/planta',
     ...     actualizacion='2024-01-20',
-    ...     puntos_bloqueo='Punto 1, Punto 2'
+    ...     puntos_bloqueo='Punto 1, Punto 2',
+    ...     tipo='Motor',
+    ...     clase='BT'
     ... )
     """
     
@@ -239,6 +249,10 @@ def generar_ficha_bloqueo(
     print(f"🏭 Elementos planta: {len(elementos_planta)}")
     for elem in elementos_planta:
         print(f"   - {elem.get('tipo', 'N/A')}: {elem.get('nombre', 'N/A')}")
+    
+    # Mostrar tipo y clase
+    if tipo or clase:
+        print(f"🏷️  Tipo: {tipo or 'N/A'}, Clase: {clase or 'N/A'}")
     
     # ===================================================
     # CONFIGURACIÓN DEL DOCUMENTO
@@ -342,7 +356,9 @@ def generar_ficha_bloqueo(
     try:
         tabla_secuencia, col_widths_seq = crear_tabla_secuencia_bloqueo(
             ancho_util=ancho_util,
-            estilos=estilos
+            estilos=estilos,
+            tipo=tipo,
+            clase=clase
         )
         print("✅ Tabla de secuencia de bloqueo creada")
     except Exception as e:
@@ -443,7 +459,9 @@ def test_generar_ficha_bloqueo():
             ruta_imagen_izq='',
             ruta_imagen_der_sup='',
             actualizacion='2024-01-20',
-            puntos_bloqueo='Punto de prueba 1, Punto de prueba 2'
+            puntos_bloqueo='Punto de prueba 1, Punto de prueba 2',
+            tipo='Motor',
+            clase='BT'
         )
         print("\n✅ PRUEBA EXITOSA")
     except Exception as e:

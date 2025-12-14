@@ -1,100 +1,150 @@
-# reportes.py
+# reportes.py - Generación de reportes
+# =====================================
+
 import os
+from datetime import datetime
 
 from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
 from reportlab.lib.units import mm
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.enums import TA_CENTER
 
 import config
 from planta import CARPETAS_PLANTA_USADAS
+from imagenes import CARPETAS_SALA_USADAS
 
 
-def generar_reporte_carpetas_sin_tag(ruta_reporte: str):
+def generar_reporte_carpetas_sin_tag(ruta_salida: str) -> str:
     """
-    Genera un PDF con todas las carpetas de planta que están en PLANTA_INDEX
-    pero que NUNCA fueron usadas por ningún TAG (es decir, no aparecen en
-    CARPETAS_PLANTA_USADAS).
+    Genera un reporte PDF de carpetas de imágenes que no tienen TAG asociado.
+    
+    Args:
+        ruta_salida: Ruta donde guardar el PDF
+    
+    Returns:
+        str: Ruta del PDF generado
     """
-    PLANTA_INDEX = config.PLANTA_INDEX
-
-    if not PLANTA_INDEX:
-        print("[REPORTES] PLANTA_INDEX está vacío o es None. No se genera reporte.")
-        return
-
-    # Construir lista de (u_planta, tag_norm, ruta)
-    filas = []
-    for tag_norm, ruta in PLANTA_INDEX.items():
-        if ruta not in CARPETAS_PLANTA_USADAS:
-            u_planta = os.path.basename(os.path.dirname(ruta))  # p.ej. U_01_PLANTA
-            filas.append((u_planta, tag_norm, ruta))
-
-    if not filas:
-        print("[REPORTES] Todas las carpetas de planta fueron usadas por algún TAG. "
-              "No hay carpetas 'sin TAG'.")
-        return
-
-    # Ordenar por U_PLANTA y luego por TAG
-    filas.sort(key=lambda x: (x[0], x[1]))
-
-    # Asegurar carpeta de salida
-    carpeta_salida = os.path.dirname(ruta_reporte)
-    if carpeta_salida:
-        os.makedirs(carpeta_salida, exist_ok=True)
-
+    # Obtener todas las carpetas de planta CON su ubicación
+    # Formato: {nombre_carpeta: ubicacion_subcarpeta}
+    carpetas_planta_info = {}
+    if os.path.isdir(config.CARPETA_IMAGENES_BLOQUEO_PLANTA):
+        for subdir in os.listdir(config.CARPETA_IMAGENES_BLOQUEO_PLANTA):
+            ruta_subdir = os.path.join(config.CARPETA_IMAGENES_BLOQUEO_PLANTA, subdir)
+            if os.path.isdir(ruta_subdir):
+                for carpeta in os.listdir(ruta_subdir):
+                    ruta_carpeta = os.path.join(ruta_subdir, carpeta)
+                    if os.path.isdir(ruta_carpeta):
+                        carpetas_planta_info[carpeta] = subdir
+    
+    carpetas_planta_todas = set(carpetas_planta_info.keys())
+    
+    # CARPETAS_PLANTA_USADAS contiene nombres de carpetas (no rutas)
+    # Convertir a nombres si contiene rutas completas
+    nombres_usadas = set()
+    for item in CARPETAS_PLANTA_USADAS:
+        if os.path.sep in str(item) or '/' in str(item) or '\\' in str(item):
+            # Es una ruta, extraer solo el nombre
+            nombres_usadas.add(os.path.basename(item))
+        else:
+            nombres_usadas.add(item)
+    
+    # Carpetas de planta sin TAG = todas - usadas
+    carpetas_planta_sin_tag = carpetas_planta_todas - nombres_usadas
+    
+    # Debug
+    print(f"📊 Debug reporte:")
+    print(f"   Carpetas totales: {len(carpetas_planta_todas)}")
+    print(f"   Carpetas usadas (raw): {len(CARPETAS_PLANTA_USADAS)}")
+    print(f"   Carpetas usadas (nombres): {len(nombres_usadas)}")
+    print(f"   Carpetas sin TAG: {len(carpetas_planta_sin_tag)}")
+    
+    # Obtener carpetas de sala eléctrica sin TAG
+    carpetas_sala_sin_tag = set()
+    # (Esta funcionalidad depende de CARPETAS_SALA_USADAS en imagenes.py)
+    
     # Crear PDF
-    c = canvas.Canvas(ruta_reporte, pagesize=A4)
-    width, height = A4
-
-    margen_x = 15 * mm
-    margen_y = 15 * mm
-    y = height - margen_y
-
+    doc = SimpleDocTemplate(
+        ruta_salida,
+        pagesize=A4,
+        rightMargin=15*mm,
+        leftMargin=15*mm,
+        topMargin=15*mm,
+        bottomMargin=15*mm
+    )
+    
+    styles = getSampleStyleSheet()
+    estilo_titulo = ParagraphStyle(
+        'Titulo',
+        parent=styles['Heading1'],
+        fontSize=14,
+        alignment=TA_CENTER,
+        spaceAfter=10*mm
+    )
+    
+    estilo_subtitulo = ParagraphStyle(
+        'Subtitulo',
+        parent=styles['Heading2'],
+        fontSize=11,
+        spaceAfter=5*mm,
+        spaceBefore=8*mm
+    )
+    
+    story = []
+    
     # Título
-    c.setFont("Helvetica-Bold", 14)
-    c.drawString(margen_x, y, "REPORTE DE CARPETAS DE PLANTA SIN TAG EN EXCEL")
-    y -= 10 * mm
-
-    c.setFont("Helvetica", 10)
-    c.drawString(margen_x, y, f"Carpeta base de planta: {config.CARPETA_IMAGENES_BLOQUEO_PLANTA}")
-    y -= 6 * mm
-    c.drawString(margen_x, y, f"Total carpetas sin TAG: {len(filas)}")
-    y -= 10 * mm
-
-    # Encabezados de tabla
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(margen_x, y, "U_PLANTA")
-    c.drawString(margen_x + 30 * mm, y, "TAG (normalizado)")
-    c.drawString(margen_x + 70 * mm, y, "Ruta carpeta")
-    y -= 4 * mm
-    c.line(margen_x, y, width - margen_x, y)
-    y -= 6 * mm
-
-    # Contenido
-    c.setFont("Helvetica", 8)
-
-    def nueva_pagina():
-        nonlocal y
-        c.showPage()
-        y = height - margen_y
-
-        c.setFont("Helvetica-Bold", 9)
-        c.drawString(margen_x, y, "U_PLANTA")
-        c.drawString(margen_x + 30 * mm, y, "TAG (normalizado)")
-        c.drawString(margen_x + 70 * mm, y, "Ruta carpeta")
-        y -= 4 * mm
-        c.line(margen_x, y, width - margen_x, y)
-        y -= 6 * mm
-        c.setFont("Helvetica", 8)
-
-    for u_planta, tag_norm, ruta in filas:
-        if y < 20 * mm:
-            nueva_pagina()
-
-        c.drawString(margen_x, y, u_planta)
-        c.drawString(margen_x + 30 * mm, y, tag_norm)
-        # La ruta puede ser larga; la escribimos tal cual.
-        c.drawString(margen_x + 70 * mm, y, ruta)
-        y -= 4 * mm
-
-    c.save()
-    print(f"[REPORTES] Reporte de carpetas sin TAG generado en: {ruta_reporte}")
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+    story.append(Paragraph("REPORTE DE CARPETAS SIN TAG ASOCIADO", estilo_titulo))
+    story.append(Paragraph(f"Generado: {fecha}", styles['Normal']))
+    story.append(Spacer(1, 10*mm))
+    
+    # Carpetas de planta sin TAG
+    story.append(Paragraph(f"CARPETAS EN PLANTA SIN TAG ({len(carpetas_planta_sin_tag)})", estilo_subtitulo))
+    
+    if carpetas_planta_sin_tag:
+        datos = [["#", "Carpeta", "Ubicación"]]
+        for i, carpeta in enumerate(sorted(carpetas_planta_sin_tag), 1):
+            ubicacion = carpetas_planta_info.get(carpeta, "Desconocida")
+            datos.append([str(i), carpeta, ubicacion])
+        
+        tabla = Table(datos, colWidths=[15*mm, 90*mm, 65*mm])
+        tabla.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#34495e')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#ecf0f1')]),
+        ]))
+        story.append(tabla)
+    else:
+        story.append(Paragraph("✅ Todas las carpetas tienen TAG asociado", styles['Normal']))
+    
+    # Resumen
+    story.append(Spacer(1, 10*mm))
+    story.append(Paragraph("RESUMEN", estilo_subtitulo))
+    
+    resumen = [
+        ["Métrica", "Valor"],
+        ["Carpetas de planta totales", str(len(carpetas_planta_todas))],
+        ["Carpetas de planta usadas", str(len(nombres_usadas))],
+        ["Carpetas de planta sin TAG", str(len(carpetas_planta_sin_tag))],
+    ]
+    
+    tabla_resumen = Table(resumen, colWidths=[100*mm, 60*mm])
+    tabla_resumen.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2c3e50')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('ALIGN', (1, 0), (1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+    ]))
+    story.append(tabla_resumen)
+    
+    doc.build(story)
+    
+    print(f"📄 Reporte generado: {ruta_salida}")
+    return ruta_salida

@@ -3,8 +3,22 @@ from reportlab.platypus import Table, TableStyle, Paragraph
 from reportlab.lib import colors
 from reportlab.lib.units import mm
 
+from config_textos import obtener_texto_procedimiento
 
-def crear_tabla_secuencia_bloqueo(ancho_util, estilos):
+
+def crear_tabla_secuencia_bloqueo(ancho_util, estilos, tipo=None, clase=None):
+    """
+    Crea la tabla de secuencia de bloqueo.
+    
+    Args:
+        ancho_util: Ancho útil de la página
+        estilos: Diccionario de estilos
+        tipo: Tipo del equipo (ej: "Motor", "Bomba")
+        clase: Clase del equipo (ej: "BT", "MT") - puede ser None
+    
+    Returns:
+        tuple: (tabla_secuencia, col_widths)
+    """
     st_header = estilos["header"]
     st_desc = estilos["desc"]
     st_paso = estilos["paso"]
@@ -40,11 +54,14 @@ def crear_tabla_secuencia_bloqueo(ancho_util, estilos):
         st_desc,
     )
 
+    # PASO 3: Texto dinámico según Tipo y Clase
+    texto_procedimiento = obtener_texto_procedimiento(tipo, clase)
+    
     num3_s = Paragraph("3", st_num)
     paso3  = Paragraph("Realizar parada", st_paso)
     desc3  = Paragraph(
         "Si la máquina o el equipo están operando, debe ser apagado de forma normal. "
-        "Consulte el procedimiento de operación y maniobra \"Arranque y Parada de motores de BT\".",
+        f"Consulte el procedimiento de operación y maniobra \"{texto_procedimiento}\".",
         st_desc,
     )
 

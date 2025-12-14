@@ -141,7 +141,9 @@ def carpeta_imagenes_planta_por_tag(tag: str):
     ruta = PLANTA_INDEX.get(tag_norm, "")
 
     if ruta:
-        CARPETAS_PLANTA_USADAS.add(ruta)
+        # Guardar solo el nombre de la carpeta (no la ruta completa)
+        nombre_carpeta = os.path.basename(ruta)
+        CARPETAS_PLANTA_USADAS.add(nombre_carpeta)
         hay_imgs = _tiene_imagenes(ruta)
         return ruta, True, hay_imgs
     else:
@@ -331,20 +333,5 @@ def obtener_imagen_por_defecto(tipo: str, clase: str, es_planta: bool = False) -
     return RUTA_IMAGEN_DEFECTO_GENERICA
 
 
-def hay_elementos_planta(valv_neumaticas: str, valv_hidraulicas: str, boton_emergencia: str) -> bool:
-    """
-    Determina si hay elementos de planta definidos.
-    
-    Args:
-        valv_neumaticas: Valor de válvulas neumáticas
-        valv_hidraulicas: Valor de válvulas hidráulicas
-        boton_emergencia: Valor de botón de emergencia
-    
-    Returns:
-        bool: True si hay al menos un elemento de planta
-    """
-    tiene_neumaticas = valv_neumaticas and str(valv_neumaticas).strip()
-    tiene_hidraulicas = valv_hidraulicas and str(valv_hidraulicas).strip()
-    tiene_boton = boton_emergencia and str(boton_emergencia).strip()
-    
-    return bool(tiene_neumaticas or tiene_hidraulicas or tiene_boton)
+# NOTA: La función hay_elementos_planta() fue movida a elementos.py
+# para usar la configuración centralizada de config_elementos.py

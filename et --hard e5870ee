@@ -1,0 +1,14 @@
+[33mae43692[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Ignorar archivos PDF
+[33m5349a29[m Descripción de los cambios
+[33me5870ee[m Eliminar archivo PDF grande del control de versiones
+[33mf26cfaa[m A
+[33ma6f0930[m Update df_general.xlsx with new data
+[33m5975c86[m Add locking and tagging procedures for equipment safety
+[33m99306f7[m CAMBIA PROGRAMA F1
+[33m3234a4e[m[33m ([m[1;31morigin/main[m[33m)[m Delete outdated blocking and labeling procedures for various equipment and add a new script for generating individual fichas with images.
+[33m74193fe[m Remove unused Excel files and script for generating fichas
+[33md414172[m adasdasd
+[33m5a66077[m Pruebagit
+[33m59876a5[m Merge branch 'main' of https://github.com/JairoCJN/Creacion-de-PDF-s
+[33m54e4f8c[m Primer
+[33m050751b[m Initial commit

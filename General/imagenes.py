@@ -4,6 +4,9 @@ import re
 from typing import Tuple
 import config
 
+# Para rastrear carpetas usadas (compatibilidad con reportes.py)
+CARPETAS_SALA_USADAS = set()
+
 
 def sanitizar_nombre_archivo(nombre: str) -> str:
     """
