@@ -269,7 +269,7 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         ubicacion_planta = lugar
         
         elaboracion = datetime.now().strftime('%Y-%m-%d')
-        actualizacion = datetime.now().strftime('%Y-%m-%d')
+        actualizacion = config.ACTUALIZACION_DEFECTO
         empresa = config.EMPRESA_DEFECTO
 
         # UBICACION: S.E. + CODIGO_CCM + ubicación del excel
@@ -282,6 +282,20 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
 
         # Obtener carpeta de imágenes de planta
         carpeta_planta_tag, carpeta_planta_ok, hay_imgs_planta = carpeta_imagenes_planta_por_tag(tag)
+
+        # Si lugar está vacío o "Sin definir", extraer de la carpeta de planta
+        # Ej: D:\REPSOL_NUEVO\IMAGENES_EN_PLANTA\U-50_PLANTA\50-GM-201A -> "U-50"
+        if not lugar or lugar.lower() == "sin definir":
+            if carpeta_planta_ok and carpeta_planta_tag:
+                # Obtener carpeta padre (ej: U-50_PLANTA)
+                carpeta_padre = os.path.basename(os.path.dirname(carpeta_planta_tag))
+                # Extraer lo que va antes de "_PLANTA"
+                if "_PLANTA" in carpeta_padre.upper():
+                    lugar_extraido = carpeta_padre.upper().split("_PLANTA")[0]
+                    lugar = lugar_extraido
+                    area = lugar
+                    ubicacion_planta = lugar
+                    print(f"  📍 Lugar extraído de carpeta: {lugar}")
 
         # Nombre del PDF
         safe_tag = safe_tag_filename(tag, idx)
@@ -429,18 +443,21 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
                 ruta_imagen_der_sup = carpeta_planta_tag
                 imagen_planta_ok = True
                 print(f"  ✅ Usando imágenes reales de planta: {carpeta_planta_tag}")
-            elif tiene_imagen_ref_planta:
-                # Si Imagen Referencia Planta = SI, DEBE tener carpeta real
-                # NO usar imagen por defecto, NO generar PDF
-                print(f"  ❌ Imagen Referencia Planta = SI pero NO hay carpeta de imágenes")
-                imagen_planta_ok = False
             elif USAR_IMAGENES_POR_DEFECTO:
-                # Solo usar imagen por defecto si tiene elementos de planta (no por referencia)
+                # Usar imagen por defecto (ya sea por elementos de planta o por referencia)
                 print(f"  🔄 Buscando imagen por defecto para PLANTA...")
                 ruta_imagen_der_sup = obtener_imagen_por_defecto(tipo, clase, es_planta=True)
                 imagen_planta_ok = bool(ruta_imagen_der_sup)
+                if imagen_planta_ok:
+                    print(f"  ✅ Usando imagen por defecto: {ruta_imagen_der_sup}")
+                else:
+                    print(f"  ❌ No se encontró imagen por defecto")
             else:
-                print(f"  ❌ No hay imagen de planta y USAR_IMAGENES_POR_DEFECTO=False")
+                # No hay carpeta real y USAR_IMAGENES_POR_DEFECTO = False
+                if tiene_imagen_ref_planta:
+                    print(f"  ❌ Imagen Referencia Planta = SI pero NO hay carpeta de imágenes")
+                else:
+                    print(f"  ❌ No hay imagen de planta y USAR_IMAGENES_POR_DEFECTO=False")
                 imagen_planta_ok = False
         else:
             print(f"  ℹ️  Sin elementos de planta ni referencia, no se requiere imagen de planta")

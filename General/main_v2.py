@@ -54,10 +54,11 @@ def mostrar_menu_principal(resultado: ResultadoComparacion) -> str:
     print(f"   5. Regenerar TODOS los PDFs ({resultado.total_nuevos + resultado.total_modificados + resultado.total_sin_cambios})")
     print(f"   6. Generar PDFs de una S.E./CCM específica")
     print(f"   7. Ver historial de versiones")
+    print(f"   8. Resetear columna 'Informe generado' a False")
     print(f"   0. Salir")
     print("─"*60)
     
-    opcion = input("Selecciona una opción (0-7): ").strip()
+    opcion = input("Selecciona una opción (0-8): ").strip()
     return opcion
 
 
@@ -176,6 +177,55 @@ def obtener_lista_excels():
             pass
     
     return list_excel, excels_encontrados
+
+
+def resetear_informe_generado():
+    """Resetea la columna 'Informe generado' a False en df_general.xlsx"""
+    ruta_df = config.RUTA_DF_GENERAL
+    
+    if not os.path.exists(ruta_df):
+        print(f"❌ No existe el archivo {ruta_df}")
+        return False
+    
+    try:
+        df = pd.read_excel(ruta_df)
+        
+        if "Informe generado" not in df.columns:
+            print("❌ La columna 'Informe generado' no existe en el archivo")
+            return False
+        
+        # Debug: mostrar valores actuales
+        print(f"   Valores actuales: {df['Informe generado'].unique()}")
+        print(f"   Tipo de datos: {df['Informe generado'].dtype}")
+        
+        # Contar cuántos estaban en True (convertir a bool primero)
+        def es_true(val):
+            if pd.isna(val):
+                return False
+            if isinstance(val, bool):
+                return val
+            if isinstance(val, (int, float)):
+                return val == 1
+            return str(val).strip().lower() in ['true', '1', 'si', 'sí', 'yes']
+        
+        total_true = df["Informe generado"].apply(es_true).sum()
+        
+        # Resetear a False (como booleano)
+        df["Informe generado"] = False
+        
+        # Guardar
+        df.to_excel(ruta_df, index=False)
+        
+        print(f"✅ Columna 'Informe generado' reseteada")
+        print(f"   - Registros modificados: {total_true}")
+        print(f"   - Total de registros: {len(df)}")
+        return True
+        
+    except Exception as e:
+        print(f"❌ Error al resetear: {e}")
+        import traceback
+        traceback.print_exc()
+        return False
 
 
 def main():
@@ -333,6 +383,15 @@ def main():
                 fecha_mod = os.path.getmtime(arch)
                 fecha_str = pd.Timestamp.fromtimestamp(fecha_mod).strftime("%Y-%m-%d %H:%M")
                 print(f"   {i+1}. {nombre} ({fecha_str})")
+        
+        elif opcion == "8":
+            # Resetear Informe generado
+            confirmar = input("\n⚠️  ¿Resetear columna 'Informe generado' a False? (s/n): ").strip().lower()
+            if confirmar != "s":
+                continue
+            
+            print("\n🔄 Reseteando columna 'Informe generado'...")
+            resetear_informe_generado()
         
         else:
             print("\n❌ Opción no válida")

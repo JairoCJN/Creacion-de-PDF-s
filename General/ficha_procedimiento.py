@@ -160,27 +160,20 @@ def crear_tabla_procedimiento_modular(
         ver_meneque = ""
 
     # ===================================================
-    # SECCIÓN 3: ELÉCTRICO PLANTA (Amarillo) - Selector Planta + Botón Emergencia
+    # SECCIÓN 3: ELÉCTRICO PLANTA (Amarillo) - Botón Emergencia + Selector Planta
     # ===================================================
     
-    cant_selector_planta = sum(e.get('cantidad', 0) for e in elementos_planta if isinstance(e, dict) and e.get('tipo', '') == 'Selector Planta')
     cant_boton_emergencia = sum(e.get('cantidad', 0) for e in elementos_planta if isinstance(e, dict) and e.get('tipo', '') == 'Botón de emergencia')
+    cant_selector_planta = sum(e.get('cantidad', 0) for e in elementos_planta if isinstance(e, dict) and e.get('tipo', '') == 'Selector Planta')
     
     # Total combinado para S1, S2...
-    cant_selector_boton = cant_selector_planta + cant_boton_emergencia
+    cant_selector_boton = cant_boton_emergencia + cant_selector_planta
     conteo_selector_boton = versiones(cant_selector_boton, letra="S") if cant_selector_boton > 0 else ""
     
     # Construir texto de acción con códigos
+    # ORDEN: Botón de emergencia primero (S1...), luego Selector en planta
     elementos_texto_s = []
     contador_s = 1
-    
-    if cant_selector_planta > 0:
-        codigos = versiones(cant_selector_planta, "S", contador_s)
-        if cant_selector_planta == 1:
-            elementos_texto_s.append(f"el selector en planta {codigos}")
-        else:
-            elementos_texto_s.append(f"los selectores en planta {codigos}")
-        contador_s += cant_selector_planta
     
     if cant_boton_emergencia > 0:
         codigos = versiones(cant_boton_emergencia, "S", contador_s)
@@ -190,19 +183,38 @@ def crear_tabla_procedimiento_modular(
             elementos_texto_s.append(f"los botones de emergencia {codigos}")
         contador_s += cant_boton_emergencia
     
+    if cant_selector_planta > 0:
+        codigos = versiones(cant_selector_planta, "S", contador_s)
+        if cant_selector_planta == 1:
+            elementos_texto_s.append(f"el selector en planta {codigos}")
+        else:
+            elementos_texto_s.append(f"los selectores en planta {codigos}")
+        contador_s += cant_selector_planta
+    
     # Construir texto final
     if len(elementos_texto_s) == 0:
         acc_selector_boton = ""
         ver_selector_boton = ""
     elif len(elementos_texto_s) == 1:
         acc_selector_boton = f"Bloquear {elementos_texto_s[0]}"
-        if cant_selector_planta > 0:
-            ver_selector_boton = "Verificar que el selector esté en posición OFF" if cant_selector_planta == 1 else "Verificar que los selectores estén en posición OFF"
-        else:
+        if cant_boton_emergencia > 0:
             ver_selector_boton = "Verificar que el botón esté bloqueado" if cant_boton_emergencia == 1 else "Verificar que los botones estén bloqueados"
+        else:
+            ver_selector_boton = "Verificar que el selector en planta esté en posición OFF" if cant_selector_planta == 1 else "Verificar que los selectores en planta estén en posición OFF"
     else:
         acc_selector_boton = f"Bloquear {elementos_texto_s[0]} y {elementos_texto_s[1]}"
-        ver_selector_boton = "Verificar que los selectores estén en posición OFF y los botones estén bloqueados"
+        # Construir verificación con singular/plural correcto (botón primero)
+        if cant_boton_emergencia == 1:
+            ver_boton = "el botón esté bloqueado"
+        else:
+            ver_boton = "los botones estén bloqueados"
+        
+        if cant_selector_planta == 1:
+            ver_selector = "el selector en planta esté en posición OFF"
+        else:
+            ver_selector = "los selectores en planta estén en posición OFF"
+        
+        ver_selector_boton = f"Verificar que {ver_boton} y {ver_selector}"
 
     # ===================================================
     # SECCIÓN 4: NEUMÁTICO/HIDRÁULICO (Azul)

@@ -29,6 +29,9 @@ TEXTOS_PROCEDIMIENTO = {
     "ENLACE":"Maniobra de interruptores de potencia en celdas MT(energización/desenergización)",
     "RESERVA":"Maniobra de tableros de distribución de servicios auxiliares ACS",
     "MOTOR DE BOMBA":"Arranque y parada de motores de  baja tension",
+    "MOTOR DE BOMBA_HIDRAULICO":"Arranque y parada de motores de  baja tension",
+    "MOTOR DE BOMBA_NEUMATICO":"Arranque y parada de motores de  baja tension",
+    "MOTOR DE BOMBA_MT":"Arranque y parada de motores de media tension",          
     "COMPRESOR":"Arranque y parada de motores de  media tension",
     # ===== VERIFICAR =====
     "SALIDA":"Maniobra de tableros de distribución de servicios auxiliares ACS",
@@ -36,7 +39,7 @@ TEXTOS_PROCEDIMIENTO = {
 
     # ===== TEXTO POR DEFECTO =====
     # Se usa cuando no se encuentra ni Tipo_Clase ni Tipo
-    "_DEFAULT": "                                                                           ",
+    "_DEFAULT": "No se encuentra procedimiento, consulte manual del equipo""                                                                           ",
 }
 
 

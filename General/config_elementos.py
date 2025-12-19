@@ -13,8 +13,7 @@
 
 # Si es True: usa imágenes por defecto cuando no encuentra la real
 # Si es False: no genera PDF si no encuentra la imagen
-USAR_IMAGENES_POR_DEFECTO = False
-
+USAR_IMAGENES_POR_DEFECTO = True
 
 # ==========================
 # TIPOS DE ELEMENTOS
