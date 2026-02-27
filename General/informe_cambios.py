@@ -212,8 +212,8 @@ def generar_informe_cambios(resultado: ResultadoComparacion,
             
             datos_correcciones.append([
                 str(i),
-                reg.get("se_principal", "-"),
-                reg.get("codigo_ccm", "-"),
+                str(reg.get("se_principal", "-") or "-"),
+                str(reg.get("codigo_ccm", "-") or "-"),
                 str(tag_ant) if tag_ant else "-",
                 str(tag_act) if tag_act else "-",
                 cols_str
@@ -262,12 +262,14 @@ def generar_informe_cambios(resultado: ResultadoComparacion,
         datos_eliminados = [["#", "S.E.", "CCM", "TAG", "Equipo"]]
         
         for i, reg in enumerate(resultado.eliminados, 1):
+            equipo_val = reg.get("Equipo", "-")
+            equipo_str = str(equipo_val) if equipo_val is not None and str(equipo_val) not in ["nan", "None", ""] else "-"
             datos_eliminados.append([
                 str(i),
-                reg.get("se_principal", "-"),
-                reg.get("codigo_ccm", "-"),
-                reg.get("TAG", "-"),
-                reg.get("Equipo", "-")[:30]  # Truncar
+                str(reg.get("se_principal", "-") or "-"),
+                str(reg.get("codigo_ccm", "-") or "-"),
+                str(reg.get("TAG", "-") or "-"),
+                equipo_str[:30]  # Truncar
             ])
         
         tabla_eliminados = Table(datos_eliminados, colWidths=[10*mm, 35*mm, 30*mm, 40*mm, 55*mm])

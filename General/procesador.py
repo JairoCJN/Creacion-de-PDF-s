@@ -11,6 +11,7 @@ from config_elementos import (
     USAR_IMAGENES_POR_DEFECTO,
     TIPO_PLANTA,
 )
+from config_textos import usa_texto_por_defecto
 from columnas import buscar_columna_flexible
 from imagenes import ruta_imagen_por_nombre
 from planta import carpeta_imagenes_planta_por_tag, obtener_imagen_por_defecto
@@ -18,6 +19,7 @@ from ficha_bloqueo_nuevo_formato import generar_ficha_bloqueo
 from utils import get_str_or_empty, safe_tag_filename
 from elementos import construir_elementos_para_ficha, calcular_puntos_bloqueo, hay_elementos_planta
 from comparador import generar_id_registro, calcular_hash_datos
+from reporte_fichas import generar_reporte_ccm
 
 
 # ==========================
@@ -82,6 +84,12 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO,
         f"{nombre_sin_ext}-BLOQUEO_ELECTRICO"
     )
+    
+    # Variante con guión bajo
+    carpeta_por_excel_underscore = os.path.join(
+        config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO,
+        f"{nombre_sin_ext}_BLOQUEO_ELECTRICO"
+    )
 
     se_norm = se_principal.replace(" ", "")
     codigo_ccm_norm = codigo_ccm.replace(" ", "")
@@ -90,8 +98,51 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO,
         f"{nombre_carpeta_img_old}-BLOQUEO_ELECTRICO"
     )
+    
+    # Variante con guión bajo
+    carpeta_por_se_ccm_underscore = os.path.join(
+        config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO,
+        f"{nombre_carpeta_img_old}_BLOQUEO_ELECTRICO"
+    )
+    
+    # Variante usando SE-CCM con espacios (más probable)
+    nombre_se_ccm_espacios = f"{se_principal}-{codigo_ccm}"
+    carpeta_por_se_ccm_espacios = os.path.join(
+        config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO,
+        f"{nombre_se_ccm_espacios}-BLOQUEO_ELECTRICO"
+    )
+    carpeta_por_se_ccm_espacios_underscore = os.path.join(
+        config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO,
+        f"{nombre_se_ccm_espacios}_BLOQUEO_ELECTRICO"
+    )
 
-    posibles_carpetas = [carpeta_por_excel, carpeta_por_se_ccm]
+    posibles_carpetas = [
+        carpeta_por_excel, 
+        carpeta_por_excel_underscore,
+        carpeta_por_se_ccm_espacios,           # SE-CCM con espacios, guión
+        carpeta_por_se_ccm_espacios_underscore, # SE-CCM con espacios, guión bajo
+        carpeta_por_se_ccm, 
+        carpeta_por_se_ccm_underscore
+    ]
+    
+    # DEBUG: Mostrar carpetas buscadas
+    print(f"🔍 Buscando carpeta de imágenes...")
+    print(f"   Nombre Excel: {repr(nombre_sin_ext)}")
+    for i, carpeta in enumerate(posibles_carpetas):
+        existe = "✅" if os.path.isdir(carpeta) else "❌"
+        print(f"   {existe} {os.path.basename(carpeta)}")
+    
+    # DEBUG: Listar carpetas similares en el directorio
+    if os.path.isdir(config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO):
+        carpetas_existentes = os.listdir(config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO)
+        # Buscar carpetas que contengan parte del nombre
+        nombre_base = nombre_sin_ext[:20]  # Primeros 20 caracteres
+        similares = [c for c in carpetas_existentes if nombre_base.lower() in c.lower()]
+        if similares:
+            print(f"   📂 Carpetas similares encontradas:")
+            for s in similares[:3]:
+                print(f"      → {repr(s)}")
+    
     config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO_UBICACION = None
     
     for carpeta in posibles_carpetas:
@@ -105,8 +156,17 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
     else:
         print(f"📁 Carpeta de imágenes: {os.path.basename(config.CARPETA_IMAGENES_BLOQUEO_ELECTRICO_UBICACION)}")
 
-    # Carpeta de salida para PDFs
-    carpeta_salida_pdfs = config.CARPETA_SALIDA_BASE
+    # Carpeta de salida para PDFs - organizada por S.E. / CCM
+    # Sanitizar nombres para usarlos como nombre de carpeta
+    def sanitizar_nombre_carpeta(nombre):
+        nombre = nombre.replace("/", "-").replace("\\", "-").replace(":", "-").replace("*", "-")
+        nombre = nombre.replace("?", "-").replace('"', "-").replace("<", "-").replace(">", "-").replace("|", "-")
+        return nombre.strip()
+    
+    se_carpeta = sanitizar_nombre_carpeta(se_principal)
+    ccm_carpeta = sanitizar_nombre_carpeta(codigo_ccm)
+    
+    carpeta_salida_pdfs = os.path.join(config.CARPETA_SALIDA_BASE, se_carpeta, ccm_carpeta)
     os.makedirs(carpeta_salida_pdfs, exist_ok=True)
     print(f"💾 PDFs se guardarán en: {carpeta_salida_pdfs}\n")
 
@@ -212,6 +272,17 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         fila = df.iloc[idx]
         idx_general = start_idx_general + idx
 
+        # RESETEAR columnas de tracking para este registro (evita valores antiguos)
+        df_general.at[idx_general, "Informe generado"] = False  # Por defecto False
+        df_general.at[idx_general, "Usa Texto Por Defecto"] = False
+        df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = False
+        df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = False
+        df_general.at[idx_general, "Error Columna"] = ""
+        
+        # SIEMPRE guardar se_principal y codigo_ccm (necesario para el reporte)
+        df_general.at[idx_general, "se_principal"] = se_principal
+        df_general.at[idx_general, "codigo_ccm"] = codigo_ccm
+
         # Obtener TAG
         raw_tag = fila.get(col_tag, None)
         tag = "" if pd.isna(raw_tag) else str(raw_tag).strip()
@@ -269,7 +340,7 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         ubicacion_planta = lugar
         
         elaboracion = datetime.now().strftime('%Y-%m-%d')
-        actualizacion = config.ACTUALIZACION_DEFECTO
+        actualizacion = datetime.now().strftime('%Y-%m-%d')
         empresa = config.EMPRESA_DEFECTO
 
         # UBICACION: S.E. + CODIGO_CCM + ubicación del excel
@@ -388,6 +459,10 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
             df_general.at[idx_general, "_pdf_generado"] = False
             df_general.at[idx_general, "_pdf_actualizado"] = False
             df_general.at[idx_general, "Error Columna"] = "SIN ELEMENTOS ELECTRICOS"
+            # Resetear columnas de tracking (no se generó el PDF)
+            df_general.at[idx_general, "Usa Texto Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = False
             continue  # Saltar al siguiente TAG
 
         print(f"\n  📋 Elementos eléctricos: {len(elementos_electricos)}")
@@ -421,6 +496,11 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
         # NUEVA LÓGICA: Requiere imagen de planta si tiene elementos O si Imagen Referencia Planta = SI
         requiere_imagen_planta = tiene_elementos_planta or tiene_imagen_ref_planta
         
+        # Variables para trackear uso de valores por defecto
+        usa_imagen_sala_defecto = False
+        usa_imagen_planta_defecto = False
+        usa_texto_defecto, motivo_texto_defecto = usa_texto_por_defecto(tipo, clase)
+        
         # --- IMAGEN DE SALA ELÉCTRICA ---
         imagen_sala_ok = bool(ruta_imagen_izq)
         
@@ -429,6 +509,9 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
                 print(f"  🔄 Buscando imagen por defecto para SALA ELÉCTRICA...")
                 ruta_imagen_izq = obtener_imagen_por_defecto(tipo, clase, es_planta=False)
                 imagen_sala_ok = bool(ruta_imagen_izq)
+                if imagen_sala_ok:
+                    usa_imagen_sala_defecto = True
+                    print(f"  ⚠️  Usando imagen por defecto para sala eléctrica")
             else:
                 print(f"  ❌ No hay imagen de sala eléctrica y USAR_IMAGENES_POR_DEFECTO=False")
                 imagen_sala_ok = False
@@ -449,7 +532,8 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
                 ruta_imagen_der_sup = obtener_imagen_por_defecto(tipo, clase, es_planta=True)
                 imagen_planta_ok = bool(ruta_imagen_der_sup)
                 if imagen_planta_ok:
-                    print(f"  ✅ Usando imagen por defecto: {ruta_imagen_der_sup}")
+                    usa_imagen_planta_defecto = True
+                    print(f"  ⚠️  Usando imagen por defecto para planta")
                 else:
                     print(f"  ❌ No se encontró imagen por defecto")
             else:
@@ -469,6 +553,10 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
             df_general.at[idx_general, "_pdf_generado"] = False
             df_general.at[idx_general, "_pdf_actualizado"] = False
             df_general.at[idx_general, "Error Columna"] = "FALTA IMAGEN SALA ELECTRICA"
+            # Resetear columnas de tracking (no se generó el PDF)
+            df_general.at[idx_general, "Usa Texto Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = False
             continue
         
         if not imagen_planta_ok:
@@ -481,6 +569,10 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
                 df_general.at[idx_general, "Error Columna"] = "IMG REF PLANTA=SI SIN CARPETA"
             else:
                 df_general.at[idx_general, "Error Columna"] = "FALTA IMAGEN PLANTA"
+            # Resetear columnas de tracking (no se generó el PDF)
+            df_general.at[idx_general, "Usa Texto Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = False
             continue
         
         # Preparar argumentos para generar_ficha_bloqueo
@@ -513,9 +605,11 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
                 df_general.at[idx_general, "_pdf_generado"] = True
                 df_general.at[idx_general, "_pdf_actualizado"] = True
                 df_general.at[idx_general, "_fecha_modificacion"] = datetime.now().isoformat()
+                # Guardar tracking de valores por defecto (solo cuando se generó el PDF)
+                df_general.at[idx_general, "Usa Texto Por Defecto"] = usa_texto_defecto
+                df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = usa_imagen_sala_defecto
+                df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = usa_imagen_planta_defecto
                 print(f"\n  ✅ PDF generado exitosamente")
-                # DEBUG
-                print(f"  🔍 DEBUG: idx={idx_general}, Informe generado={df_general.at[idx_general, 'Informe generado']}")
             except Exception as e:
                 print(f"\n  ❌ Error generando PDF: {e}")
                 print(f"\n  🔍 Detalles del error:")
@@ -524,18 +618,26 @@ def procesar_un_excel(ruta_excel: str, df_general: pd.DataFrame) -> pd.DataFrame
                 df_general.at[idx_general, "Informe generado"] = False
                 df_general.at[idx_general, "_pdf_generado"] = False
                 df_general.at[idx_general, "_pdf_actualizado"] = False
+                # Resetear tracking (no se generó el PDF por error)
+                df_general.at[idx_general, "Usa Texto Por Defecto"] = False
+                df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = False
+                df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = False
         else:
             df_general.at[idx_general, "Informe generado"] = False
+            # Resetear tracking (modo análisis, no se generó PDF)
+            df_general.at[idx_general, "Usa Texto Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Sala Por Defecto"] = False
+            df_general.at[idx_general, "Usa Imagen Planta Por Defecto"] = False
             print(f"  ⏭️  PDF no generado (modo análisis)")
 
     print(f"\n{'='*80}\n")
     
-    # DEBUG: Verificar valores antes de retornar
-    if "Informe generado" in df_general.columns:
-        print(f"🔍 DEBUG antes de retornar df_general:")
-        print(f"   Valores únicos 'Informe generado': {df_general['Informe generado'].unique()}")
-        print(f"   Tipo columna: {df_general['Informe generado'].dtype}")
-        print(f"   Conteo True: {(df_general['Informe generado'] == True).sum()}")
+    # Generar reporte individual del CCM
+    if config.GENERAR_REPORTES:
+        try:
+            generar_reporte_ccm(df_general, se_principal, codigo_ccm, carpeta_salida_pdfs)
+        except Exception as e:
+            print(f"  ⚠️ Error generando reporte CCM: {e}")
     
     return df_general
 
@@ -623,12 +725,6 @@ def limpiar_df_general(df_general: pd.DataFrame) -> pd.DataFrame:
     """
     print("🧹 Limpiando DataFrame general...")
     
-    # DEBUG: Estado antes de limpiar
-    if "Informe generado" in df_general.columns:
-        print(f"🔍 DEBUG antes de limpiar:")
-        print(f"   Valores únicos 'Informe generado': {df_general['Informe generado'].unique()}")
-        print(f"   Conteo True: {(df_general['Informe generado'] == True).sum()}")
-    
     # Limpieza de TAG
     def _limpiar_tag_final(x):
         if isinstance(x, float) and pd.isna(x):
@@ -657,6 +753,9 @@ def limpiar_df_general(df_general: pd.DataFrame) -> pd.DataFrame:
         "Excel Bloqueo en Planta",
         "_pdf_generado",
         "_pdf_actualizado",
+        "Usa Texto Por Defecto",
+        "Usa Imagen Sala Por Defecto",
+        "Usa Imagen Planta Por Defecto",
     ]
     
     for col in cols_bool:
@@ -665,12 +764,6 @@ def limpiar_df_general(df_general: pd.DataFrame) -> pd.DataFrame:
             df_general[col] = df_general[col].apply(
                 lambda x: True if x in [True, "True", "TRUE", 1, "1", "true"] else False
             )
-    
-    # DEBUG: Estado después de limpiar booleanos
-    if "Informe generado" in df_general.columns:
-        print(f"🔍 DEBUG después de normalizar booleanos:")
-        print(f"   Valores únicos 'Informe generado': {df_general['Informe generado'].unique()}")
-        print(f"   Conteo True: {(df_general['Informe generado'] == True).sum()}")
     
     # Asegurar que existen todas las columnas de control
     for col in config.COLUMNAS_CONTROL:

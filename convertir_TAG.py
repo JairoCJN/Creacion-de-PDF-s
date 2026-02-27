@@ -3,22 +3,21 @@ import shutil
 import logging
 import re
 import unicodedata  # 👈 para quitar tildes
-
 import pandas as pd
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 
-# ========= CONFIGURACIÓN =========
+# ========= CONFIGURACIÓN ========= 
 
 # Nombre del archivo de Excel
-RUTA_EXCEL = r"D:\REPSOL_NUEVO\TABLAS\CCP_EXCEL\47CCP01.1-480V.xlsx"
+RUTA_EXCEL = r"D:\REPSOL_NUEVO\TABLAS\PLANTA DE VENTAS_EXCEL\PLANTA DE VENTAS_36CSA06.6-220V.xlsx"
 
 # Carpeta donde están las imágenes originales (CAMBIA ESTO)
-CARPETA_ORIGEN = r"D:\REPSOL_NUEVO\TABLAS\CCP_IMAGENES\SE PRINCIPAL 47CCP01.1"
+CARPETA_ORIGEN = r"D:\REPSOL_NUEVO\TABLAS\PLANTA DE VENTAS_IMAGENES\PLANTA DE VENTAS_36CSA06.6-220V"
 
 # Carpeta donde se guardarán las copias con el nuevo nombre
-CARPETA_DESTINO = r"D:\REPSOL_NUEVO\IMAGENES_BLOQUEO_ELECTRICO\S.E.PRINCIPAL-47CCP01.1-480V-BLOQUEO_ELECTRICO"
+CARPETA_DESTINO = r"D:\REPSOL_NUEVO\IMAGENES_BLOQUEO_ELECTRICO\PLANTA DE VENTAS_36CSA06.6-BLOQUEO_ELECTRICO"
 
 # Extensión de las imágenes (cámbiala si no es .jpg)
 EXTENSION_IMAGEN = ".jpg"

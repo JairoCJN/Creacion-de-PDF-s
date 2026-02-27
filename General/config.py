@@ -127,6 +127,9 @@ COLUMNAS_ANALYTICS = [
     "Carpeta Bloqueo en Planta",
     "Excel Bloqueo en Sala Electrica",
     "Excel Bloqueo en Planta",
+    "Usa Texto Por Defecto",
+    "Usa Imagen Sala Por Defecto",
+    "Usa Imagen Planta Por Defecto",
 ]
 
 # Columnas de control de versiones (internas)

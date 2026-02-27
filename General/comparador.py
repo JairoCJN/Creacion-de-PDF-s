@@ -298,8 +298,8 @@ def aplicar_cambios_a_df(df_actual: pd.DataFrame,
         DataFrame actualizado con columnas de control
     """
     # =========================================================
-    # PASO 1: Capturar valores de "Informe generado" del df_actual
-    # (estos son los True que se asignaron al generar PDFs)
+    # PASO 1: Capturar valores de "Informe generado" y tracking del df_actual
+    # (estos son los valores que se asignaron al generar PDFs)
     # =========================================================
     informe_generado_actual = {}
     if "_id_registro" in df_actual.columns:
@@ -311,7 +311,17 @@ def aplicar_cambios_a_df(df_actual: pd.DataFrame,
                     "_pdf_generado": row.get("_pdf_generado", False),
                     "_pdf_actualizado": row.get("_pdf_actualizado", False),
                     "_fecha_modificacion": row.get("_fecha_modificacion", ""),
+                    # Columnas de tracking
+                    "Usa Texto Por Defecto": row.get("Usa Texto Por Defecto", False),
+                    "Usa Imagen Sala Por Defecto": row.get("Usa Imagen Sala Por Defecto", False),
+                    "Usa Imagen Planta Por Defecto": row.get("Usa Imagen Planta Por Defecto", False),
+                    "Error Columna": row.get("Error Columna", ""),
                 }
+    
+    # DEBUG: Contar valores capturados
+    n_true = sum(1 for v in informe_generado_actual.values() if v["Informe generado"] == True)
+    n_false = sum(1 for v in informe_generado_actual.values() if v["Informe generado"] == False)
+    print(f"  🔍 DEBUG aplicar_cambios: Capturados {len(informe_generado_actual)} registros (True={n_true}, False={n_false})")
     
     # =========================================================
     # PASO 2: Crear diccionario de todos los registros
@@ -341,17 +351,27 @@ def aplicar_cambios_a_df(df_actual: pd.DataFrame,
     
     # =========================================================
     # PASO 3: PRESERVAR valores de "Informe generado" del df_actual
-    # (sobrescribe con True si se generó en esta ejecución)
+    # (SIEMPRE sobrescribe con el valor de esta ejecución)
     # =========================================================
     for id_reg, valores in informe_generado_actual.items():
         if id_reg in todos_registros:
-            # Si se generó el PDF en esta ejecución, preservar el True
-            if valores["Informe generado"] == True:
-                todos_registros[id_reg]["Informe generado"] = True
-                todos_registros[id_reg]["_pdf_generado"] = True
-                todos_registros[id_reg]["_pdf_actualizado"] = True
+            # SIEMPRE preservar el valor de esta ejecución (True o False)
+            todos_registros[id_reg]["Informe generado"] = valores["Informe generado"]
+            todos_registros[id_reg]["_pdf_generado"] = valores["_pdf_generado"]
+            todos_registros[id_reg]["_pdf_actualizado"] = valores["_pdf_actualizado"]
             if valores["_fecha_modificacion"]:
                 todos_registros[id_reg]["_fecha_modificacion"] = valores["_fecha_modificacion"]
+            
+            # También preservar columnas de tracking
+            todos_registros[id_reg]["Usa Texto Por Defecto"] = valores["Usa Texto Por Defecto"]
+            todos_registros[id_reg]["Usa Imagen Sala Por Defecto"] = valores["Usa Imagen Sala Por Defecto"]
+            todos_registros[id_reg]["Usa Imagen Planta Por Defecto"] = valores["Usa Imagen Planta Por Defecto"]
+            todos_registros[id_reg]["Error Columna"] = valores["Error Columna"]
+    
+    # DEBUG: Verificar valores después de preservar
+    n_true_final = sum(1 for v in todos_registros.values() if v.get("Informe generado") == True)
+    n_false_final = sum(1 for v in todos_registros.values() if v.get("Informe generado") == False)
+    print(f"  🔍 DEBUG aplicar_cambios: Después de preservar (True={n_true_final}, False={n_false_final})")
     
     # =========================================================
     # PASO 4: Reconstruir DataFrame

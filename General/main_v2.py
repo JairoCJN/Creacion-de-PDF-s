@@ -9,6 +9,7 @@ import config
 from planta import construir_indice_planta
 from excels import iter_excels
 from reportes import generar_reporte_carpetas_sin_tag
+from reporte_fichas import generar_reporte_fichas
 import procesador
 from procesador import procesar_un_excel, limpiar_df_general
 from historial import (
@@ -53,12 +54,13 @@ def mostrar_menu_principal(resultado: ResultadoComparacion) -> str:
     print(f"   4. Generar PDFs nuevos + corregidos ({resultado.total_pendientes})")
     print(f"   5. Regenerar TODOS los PDFs ({resultado.total_nuevos + resultado.total_modificados + resultado.total_sin_cambios})")
     print(f"   6. Generar PDFs de una S.E./CCM específica")
-    print(f"   7. Ver historial de versiones")
-    print(f"   8. Resetear columna 'Informe generado' a False")
+    print(f"   7. Generar PDFs de una S.E. completa (todos sus CCMs)")
+    print(f"   8. Ver historial de versiones")
+    print(f"   9. Resetear columna 'Informe generado' a False")
     print(f"   0. Salir")
     print("─"*60)
     
-    opcion = input("Selecciona una opción (0-8): ").strip()
+    opcion = input("Selecciona una opción (0-9): ").strip()
     return opcion
 
 
@@ -101,6 +103,48 @@ def seleccionar_se_ccm(excels_encontrados: List[dict]) -> tuple:
         return se_sel, None
     
     return se_sel, ccm_sel
+
+
+def seleccionar_se(excels_encontrados: List[dict]) -> str:
+    """
+    Permite seleccionar solo una S.E. (para generar todos sus CCMs).
+    
+    Args:
+        excels_encontrados: Lista de Excels encontrados
+    
+    Returns:
+        str: S.E. seleccionada o None
+    """
+    # Obtener S.E. únicas con conteo de CCMs
+    ses = sorted(set(e['se'] for e in excels_encontrados))
+    
+    print("\n📍 SALAS ELÉCTRICAS DISPONIBLES:")
+    for i, se in enumerate(ses, 1):
+        ccms_count = len([e for e in excels_encontrados if e['se'] == se])
+        ccms_lista = sorted(set(e['ccm'] for e in excels_encontrados if e['se'] == se))
+        print(f"   {i}. {se} ({ccms_count} CCMs)")
+        # Mostrar los CCMs en línea pequeña
+        if ccms_count <= 5:
+            print(f"      └─ {', '.join(ccms_lista)}")
+        else:
+            print(f"      └─ {', '.join(ccms_lista[:3])}... y {ccms_count - 3} más")
+    
+    try:
+        idx_se = int(input("\nSelecciona S.E. (número): ").strip()) - 1
+        se_sel = ses[idx_se]
+        
+        # Mostrar resumen
+        ccms = sorted(set(e['ccm'] for e in excels_encontrados if e['se'] == se_sel))
+        print(f"\n✅ Seleccionada: {se_sel}")
+        print(f"   Se generarán carpetas para {len(ccms)} CCMs:")
+        for ccm in ccms:
+            print(f"      📁 {se_sel}/{ccm}/")
+        
+        return se_sel
+        
+    except (ValueError, IndexError):
+        print("❌ Selección inválida")
+        return None
 
 
 def procesar_excels(list_excel: List[str], 
@@ -367,8 +411,54 @@ def main():
             guardar_df_general(df_general)
             
             print(f"\n✅ PDFs generados para {se_sel} - {ccm_sel if ccm_sel else 'TODOS'}")
+            
+            # Generar reporte consolidado solo si NO hay CCM específico
+            # (El reporte individual del CCM ya se genera en procesador.py)
+            if not ccm_sel:
+                print(f"\n📊 Generando reporte consolidado...")
+                generar_reporte_fichas(df_general, se_filtro=se_sel, ccm_filtro=None)
         
         elif opcion == "7":
+            # S.E. completa (todos sus CCMs)
+            se_sel = seleccionar_se(excels_encontrados)
+            
+            if not se_sel:
+                continue
+            
+            confirmar = input(f"\n¿Generar PDFs para toda la S.E. '{se_sel}'? (s/n): ").strip().lower()
+            if confirmar != "s":
+                continue
+            
+            print(f"\n🔄 Procesando {se_sel} (todos los CCMs)...")
+            config.GENERAR_REPORTES = True
+            
+            # Procesar solo la S.E. seleccionada (sin filtro de CCM)
+            df_general = procesar_excels(list_excel, se_filtro=se_sel, ccm_filtro=None)
+            df_general = aplicar_cambios_a_df(df_general, resultado, df_anterior)
+            df_general = limpiar_df_general(df_general)
+            guardar_df_general(df_general)
+            
+            print(f"\n✅ PDFs generados para toda la S.E. '{se_sel}'")
+            
+            # DEBUG: Ver estado del df_general antes del reporte consolidado
+            print(f"\n🔍 DEBUG antes de reporte consolidado:")
+            print(f"   Total registros: {len(df_general)}")
+            if "Informe generado" in df_general.columns:
+                print(f"   Informe generado valores únicos: {df_general['Informe generado'].unique()}")
+                print(f"   Informe generado True: {(df_general['Informe generado'] == True).sum()}")
+                print(f"   Informe generado False: {(df_general['Informe generado'] == False).sum()}")
+                # Ver los que son False
+                df_false = df_general[df_general['Informe generado'] == False]
+                if not df_false.empty:
+                    print(f"   No generados TAGs: {df_false['TAG'].tolist()}")
+                    print(f"   No generados Errores: {df_false['Error Columna'].tolist()}")
+            
+            # Generar reporte consolidado de toda la S.E.
+            # (Los reportes individuales de cada CCM ya se generaron en procesador.py)
+            print(f"\n📊 Generando reporte consolidado de la S.E....")
+            generar_reporte_fichas(df_general, se_filtro=se_sel, ccm_filtro=None)
+        
+        elif opcion == "8":
             # Ver historial
             from historial import listar_historial
             archivos = listar_historial()
@@ -384,7 +474,7 @@ def main():
                 fecha_str = pd.Timestamp.fromtimestamp(fecha_mod).strftime("%Y-%m-%d %H:%M")
                 print(f"   {i+1}. {nombre} ({fecha_str})")
         
-        elif opcion == "8":
+        elif opcion == "9":
             # Resetear Informe generado
             confirmar = input("\n⚠️  ¿Resetear columna 'Informe generado' a False? (s/n): ").strip().lower()
             if confirmar != "s":
